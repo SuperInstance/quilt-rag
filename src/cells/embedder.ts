@@ -30,12 +30,13 @@ export class WorkersAIEmbedder implements Embedder {
 
 /** OpenAI embedder. */
 export class OpenAIEmbedder implements Embedder {
-  constructor(private apiKey: string, private modelName: string = 'text-embedding-3-small') {
+  constructor(private apiKey: string, modelName: string = 'text-embedding-3-small') {
     if (modelName === 'text-embedding-3-small') this.dimensions = 1536;
     else if (modelName === 'text-embedding-3-large') this.dimensions = 3072;
     else this.dimensions = 1536;
+    this.model = modelName;
   }
-  readonly model = this.modelName;
+  readonly model: string;
   dimensions: number;
 
   async embed(text: string | string[]): Promise<number[][]> {

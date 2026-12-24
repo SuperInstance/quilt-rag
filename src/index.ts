@@ -48,12 +48,13 @@ export type {
   ContextBuilder, Generator, PipelineConfig, ChunkerOptions, RetrievalOptions,
 } from './types.js';
 
-import type { PipelineConfig, Document, Chunk, RAGResult, RetrievalResult } from './types.js';
+import type {
+  PipelineConfig, Document, Chunk, RAGResult, Chunker, VectorStore, ContextBuilder,
+} from './types.js';
 import { MemoryVectorStore } from './cells/vector-store.js';
 import { SentenceChunker } from './cells/chunker.js';
-import { DefaultContextBuilder, ZaiGenerator } from './cells/generator.js';
+import { DefaultContextBuilder } from './cells/generator.js';
 import { CosineRetriever } from './cells/retriever.js';
-import { OpenAIEmbedder } from './cells/embedder.js';
 import { RagEvaluatorCell } from './cells/evaluator.js';
 
 /**
@@ -63,7 +64,11 @@ import { RagEvaluatorCell } from './cells/evaluator.js';
  * `query()` for questions. Returns citations + token usage.
  */
 export class RAGPipeline {
-  private config: Required<PipelineConfig>;
+  private config: PipelineConfig & {
+    chunker: Chunker;
+    vectorStore: VectorStore;
+    contextBuilder: ContextBuilder;
+  };
   private chunks: Chunk[] = [];
 
   constructor(config: PipelineConfig = {}) {
@@ -94,7 +99,7 @@ export class RAGPipeline {
       allChunks.map((c, i) => ({
         id: c.id,
         vector: vectors[i]!,
-        model: this.config.embedder.model,
+        model: this.config.embedder!.model,
         metadata: { text: c.text, documentId: c.documentId, index: c.index },
       }))
     );

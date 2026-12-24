@@ -7,10 +7,10 @@ import type { Chunk, Retriever, RetrievalResult, VectorStore } from '../types.js
 
 /** Cosine retriever — top-K by vector similarity. */
 export class CosineRetriever implements Retriever {
-  constructor(private store: VectorStore, private embedder: { embed(text: string): Promise<number[]> }) {}
+  constructor(private store: VectorStore, private embedder: { embed(text: string): Promise<number[][]> }) {}
   async retrieve(query: string, k: number): Promise<RetrievalResult[]> {
     const [vec] = await this.embedder.embed(query);
-    return this.store.query(vec, k);
+    return this.store.query(vec!, k);
   }
 }
 
@@ -18,12 +18,12 @@ export class CosineRetriever implements Retriever {
 export class MmrRetriever implements Retriever {
   constructor(
     private store: VectorStore,
-    private embedder: { embed(text: string): Promise<number[]> },
+    private embedder: { embed(text: string): Promise<number[][]> },
     private lambda: number = 0.5
   ) {}
   async retrieve(query: string, k: number): Promise<RetrievalResult[]> {
     const [qvec] = await this.embedder.embed(query);
-    const candidates = await this.store.query(qvec, k * 5);
+    const candidates = await this.store.query(qvec!, k * 5);
     const selected: RetrievalResult[] = [];
     const remaining = [...candidates];
     while (selected.length < k && remaining.length > 0) {
@@ -53,13 +53,13 @@ export class MmrRetriever implements Retriever {
 export class HybridRetriever implements Retriever {
   constructor(
     private store: VectorStore,
-    private embedder: { embed(text: string): Promise<number[]> },
+    private embedder: { embed(text: string): Promise<number[][]> },
     private chunks: Chunk[],
     private alpha: number = 0.5
   ) {}
   async retrieve(query: string, k: number): Promise<RetrievalResult[]> {
     const [qvec] = await this.embedder.embed(query);
-    const dense = await this.store.query(qvec, k * 2);
+    const dense = await this.store.query(qvec!, k * 2);
 
     // BM25 over chunks
     const bm25Scores = bm25(query, this.chunks);

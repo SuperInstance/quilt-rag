@@ -26,7 +26,7 @@ export class DefaultContextBuilder implements ContextBuilder {
 /** OpenAI-compatible generator. */
 export class OpenAIGenerator implements Generator {
   constructor(private apiKey: string, private modelName: string = 'gpt-4o-mini') {}
-  async generate(prompt: string, options: { system?: string; temperature?: number; maxTokens?: number } = {}): Promise<{ text: string; tokensUsed?: number }> {
+  async generate(prompt: string, options: { system?: string; temperature?: number; maxTokens?: number } = {}): Promise<{ text: string; tokensUsed?: number | undefined }> {
     const messages: Array<{ role: string; content: string }> = [];
     if (options.system) messages.push({ role: 'system', content: options.system });
     messages.push({ role: 'user', content: prompt });
@@ -44,7 +44,7 @@ export class OpenAIGenerator implements Generator {
 /** z.ai generator. */
 export class ZaiGenerator implements Generator {
   constructor(private apiKey: string, private modelName: string = 'glm-4.5') {}
-  async generate(prompt: string, options: { system?: string; temperature?: number; maxTokens?: number } = {}): Promise<{ text: string; tokensUsed?: number }> {
+  async generate(prompt: string, options: { system?: string; temperature?: number; maxTokens?: number } = {}): Promise<{ text: string; tokensUsed?: number | undefined }> {
     const messages: Array<{ role: string; content: string }> = [];
     if (options.system) messages.push({ role: 'system', content: options.system });
     messages.push({ role: 'user', content: prompt });
@@ -62,7 +62,7 @@ export class ZaiGenerator implements Generator {
 /** Cloudflare Workers AI generator. */
 export class WorkersAIGenerator implements Generator {
   constructor(private accountId: string, private apiToken: string, private modelName: string = '@cf/meta/llama-3.1-8b-instruct') {}
-  async generate(prompt: string, options: { system?: string; temperature?: number; maxTokens?: number } = {}): Promise<{ text: string; tokensUsed?: number }> {
+  async generate(prompt: string, options: { system?: string; temperature?: number; maxTokens?: number } = {}): Promise<{ text: string; tokensUsed?: number | undefined }> {
     const messages: Array<{ role: string; content: string }> = [];
     if (options.system) messages.push({ role: 'system', content: options.system });
     messages.push({ role: 'user', content: prompt });
