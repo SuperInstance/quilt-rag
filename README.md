@@ -22,9 +22,11 @@
 
 ## ✦ What is `quilt-rag`?
 
-I built `@quilt/rag` to stop wrestling with spaghetti code whenever I needed to swap a vector store or an embedder. I chose cells over classes because classes lock you into rigid inheritance chains, whereas cells are isolated, composable blocks that you can mix and match freely. Your entire pipeline becomes a "sheet," connecting eight specific cell kinds: loaders, chunkers, embedders, vector stores, retrievers, rerankers, context builders, and generators. It comes ready for production with support for five vector stores (including Pinecone and Qdrant), five embedders (like OpenAI and local ONNX), and three rerankers. This structure makes debugging easy and upgrades painless.
+> **Status, honestly:** today this is a small TypeScript library of swappable parts with one `RAGPipeline` class that wires them. It does not yet load Quilt sheets or depend on the Quilt engine, it is not on npm, and the network-backed stores, embedders and generators have not been tested against their services. The MMR retriever penalizes by score, not by similarity, so it is not yet real MMR.
 
-**Why cells, not classes?** Because RAG is fundamentally a graph: loaders feed chunkers, chunkers feed embedders, embedders feed stores, queries flow back through retrievers and rerankers to a generator. Modeling that as a graph — with reactive propagation — means you can:
+I built `@quilt/rag` to stop wrestling with spaghetti code whenever I needed to swap a vector store or an embedder. I chose cells over classes because classes lock you into rigid inheritance chains, whereas cells are isolated, composable blocks that you can mix and match freely. The plan is for your entire pipeline to become a "sheet," connecting eight specific cell kinds: loaders, chunkers, embedders, vector stores, retrievers, rerankers, context builders, and generators. It ships classes for five vector stores (including Pinecone and Qdrant), five embedders (like OpenAI and local ONNX), and three rerankers. 
+
+**Why cells?** Because RAG is fundamentally a graph: loaders feed chunkers, chunkers feed embedders, embedders feed stores, queries flow back through retrievers and rerankers to a generator. Modeling that as a graph — with reactive propagation — is meant to let you:
 - A/B test retrievers in production by swapping one cell
 - Track which chunks the generator actually used (each chunk is a cell with provenance)
 - Federate across tiers (chunk on Jetson, embed on Cloudflare, store in Vectorize)
@@ -38,76 +40,59 @@ I built `@quilt/rag` to stop wrestling with spaghetti code whenever I needed to 
 | `chunker` | Splits documents into chunks | sentence, paragraph, token-window, semantic |
 | `embedder` | Vectorizes chunks | Workers AI, OpenAI, Cohere, Voyage, local ONNX |
 | `vector_store` | Stores + queries vectors | memory, Vectorize, Pinecone, Qdrant, pgvector |
-| `retriever` | Top-K by similarity | cosine, MMR, hybrid BM25+vector, with-reranker |
+| `retriever` | Top-K by similarity | cosine, MMR, hybrid BM25+vector |
 | `reranker` | Re-scores top-K | Workers AI BGE, Cohere, local cross-encoder |
-| `context` | Builds the prompt context | top-K, token-budget, MMR |
-| `generator` | Calls the LLM | any provider via @quilt/ai |
+| `context` | Builds the prompt context | token-budget |
+| `generator` | Calls the LLM | OpenAI, z.ai, Workers AI |
 | `evaluator` | Scores the result | relevance, faithfulness, hallucination, context-precision |
 
-Every cell has a unified interface. Swap any cell for any other — same sheet.
+Parts of the same kind share an interface, so one swaps for another.
 
 ## ✦ Install
 
+Not on npm yet, so clone it:
+
 ```bash
-npm install @quilt/rag
+git clone https://github.com/SuperInstance/quilt-rag
+cd quilt-rag
+npm install
+npm test
 ```
 
 ## ✦ Quick start
 
+No API key: a toy embedder (letter counts) and a generator that just echoes, to show the plumbing. Save as `demo.ts` in the repo root and run `npx tsx demo.ts`.
+
 ```ts
-import { RAGPipeline } from '@quilt/rag';
-import { parseSheet } from '@quilt/core';
+import { RAGPipeline, type Embedder, type Generator } from './src/index.js';
 
-const pipeline = new RAGPipeline();
+const letters: Embedder = {
+  model: 'letters', dimensions: 26,
+  async embed(text) {
+    return [text].flat().map((t) => {
+      const v = new Array(26).fill(0);
+      for (const c of t.toLowerCase()) { const i = c.charCodeAt(0) - 97; if (i >= 0 && i < 26) v[i]++; }
+      return v;
+    });
+  },
+};
+const echo: Generator = { async generate(prompt) { return { text: prompt }; } };
 
-const sheet = parseSheet(`
-cells:
-  docs:
-    kind: loader
-    source: ./corpus
-  chunks:
-    kind: chunker
-    depends_on: [docs]
-    strategy: sentence
-    max_tokens: 512
-  vectors:
-    kind: embedder
-    depends_on: [chunks]
-    provider: workers-ai
-    model: "@cf/baai/bge-small-en-v1.5"
-  store:
-    kind: vector_store
-    depends_on: [vectors]
-    backend: vectorize
-    index: my-corpus
-  retriever:
-    kind: retriever
-    depends_on: [store]
-    strategy: cosine
-    k: 10
-  context:
-    kind: context
-    depends_on: [retriever]
-    max_tokens: 2048
-  answer:
-    kind: generator
-    depends_on: [context]
-    provider: zai
-    model: glm-4.5
-    template: |
-      Context: {{context}}
-      Question: {{query}}
-      Answer:
-`);
+const pipeline = new RAGPipeline({ embedder: letters, generator: echo });
+await pipeline.ingest([
+  { id: 'quilt', text: 'Quilt is a spreadsheet where every cell is live.' },
+  { id: 'fish', text: 'Sockeye run up Bristol Bay in summer.' },
+]);
 
-await pipeline.load(sheet);
-
-const result = await pipeline.query('What is Quilt?');
-console.log(result.answer);
-console.log(result.citations);  // which chunks were used
+const result = await pipeline.query('Where do sockeye run?', { k: 1 });
+console.log(result.citations.map((c) => c.id));
 ```
 
-## ✦ Why this is different
+With real services, see [`examples/basic-qa.ts`](./examples/basic-qa.ts) (needs `OPENAI_API_KEY`).
+
+## ✦ Where it is going
+
+None of this is built yet.
 
 **1. Cells are addressable.** `quilt://rag/corpus#chunks.42` is a real, subscribable cell. You can:
 - Subscribe to a chunk and watch it update when re-embedded
@@ -121,17 +106,6 @@ console.log(result.citations);  // which chunks were used
 **4. Cells federate.** The loader can run on a Codespace, the embedder on Cloudflare Workers, the store in Vectorize, the retriever on a server. Same cell graph, distributed execution.
 
 **5. Cells are auditable.** Every cell has a value history. Replay the entire pipeline deterministically. Diff the result between two runs.
-
-## ✦ Recipes
-
-| Recipe | File | What it does |
-|---|---|---|
-| Basic Q&A | `examples/basic-qa.yaml` | 1 doc → chunk → embed → store → retrieve → generate |
-| PDF corpus | `examples/pdf-corpus.yaml` | 100 PDFs from R2 → chunk → embed (Workers AI) → Vectorize |
-| Hybrid search | `examples/hybrid-search.yaml` | BM25 + vector + reranker |
-| With reranker | `examples/with-reranker.yaml` | BGE reranker on top of vector retrieval |
-| Multi-tenant | `examples/multi-tenant.yaml` | 3 tenants, separate indexes, shared LLM |
-| Eval suite | `examples/evaluation-suite.yaml` | relevance + faithfulness + hallucination metrics |
 
 ## ✦ Vector store comparison
 
@@ -159,29 +133,7 @@ All expose the same `VectorStore` interface. Same code, different backend.
 
 ## ✦ The Quilt ecosystem
 
-`quilt-rag` is one of 18 Quilt repos. Each one is a different surface for the same cell model.
-
-| Need | Repo |
-|---|---|
-| Canonical TS core | [`quilt`](https://github.com/SuperInstance/quilt) |
-| Rust binary | [`quilt-rust`](https://github.com/SuperInstance/quilt-rust) |
-| Single HTML file | [`quilt-live`](https://github.com/SuperInstance/quilt-live) |
-| Cloudflare Workers | [`quilt-cloudflare`](https://github.com/SuperInstance/quilt-cloudflare) |
-| Edge ML (Jetson) | [`quilt-jetson`](https://github.com/SuperInstance/quilt-jetson) |
-| ESP32 (no_std) | [`quilt-esp32`](https://github.com/SuperInstance/quilt-esp32) |
-| Codespace runtime | [`quilt-codespace`](https://github.com/SuperInstance/quilt-codespace) |
-| AI cells (4 providers) | [`quilt-ai`](https://github.com/SuperInstance/quilt-ai) |
-| Self-improvement loops | [`quilt-evolve`](https://github.com/SuperInstance/quilt-evolve) |
-| Multi-device fleet | [`quilt-fleet`](https://github.com/SuperInstance/quilt-fleet) |
-| RAG pipeline | **`quilt-rag`** ← you are here |
-| 8 SDK primitives | [`@quilt/sdk`](https://github.com/SuperInstance/quilt) |
-| Mesh / P2P | [`quilt-mesh`](https://github.com/SuperInstance/quilt-mesh) |
-| Agent harness | [`quilt-agent`](https://github.com/SuperInstance/quilt-agent) |
-| Time-series cells | [`quilt-time`](https://github.com/SuperInstance/quilt-time) |
-| Secrets cells | [`quilt-vault`](https://github.com/SuperInstance/quilt-vault) |
-| Computer vision cells | [`quilt-vision`](https://github.com/SuperInstance/quilt-vision) |
-| ZK verification | [`quilt-zk`](https://github.com/SuperInstance/quilt-zk) |
-| Workflow DAG | [`quilt-flow`](https://github.com/SuperInstance/quilt-flow) |
+The sibling repos are listed in [quilt's README](https://github.com/SuperInstance/quilt#-the-repos).
 
 ## ✦ License
 
