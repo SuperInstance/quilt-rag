@@ -31,7 +31,7 @@ export interface Document {
   /** Raw text. */
   text: string;
   /** Optional metadata. */
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, unknown> | undefined;
 }
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -49,7 +49,7 @@ export interface Chunk {
   /** 0-based index of this chunk in the document. */
   index: number;
   /** Optional metadata. */
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, unknown> | undefined;
 }
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -65,7 +65,7 @@ export interface Embedding {
   /** The embedding model id. */
   model: string;
   /** Optional metadata. */
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, unknown> | undefined;
 }
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -83,7 +83,7 @@ export interface RetrievalResult {
   /** The document id. */
   documentId: string;
   /** Optional metadata. */
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, unknown> | undefined;
 }
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -97,7 +97,7 @@ export interface RAGResult {
   /** The citations — which chunks were used. */
   citations: RetrievalResult[];
   /** The total tokens used. */
-  tokensUsed?: number;
+  tokensUsed?: number | undefined;
   /** Latency in ms. */
   latencyMs: number;
 }
@@ -151,7 +151,7 @@ export interface ContextBuilder {
 
 /** A generator cell. */
 export interface Generator {
-  generate(prompt: string, options?: Record<string, unknown>): Promise<{ text: string; tokensUsed?: number }>;
+  generate(prompt: string, options?: Record<string, unknown>): Promise<{ text: string; tokensUsed?: number | undefined }>;
 }
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -160,14 +160,14 @@ export interface Generator {
 
 /** The full pipeline configuration. */
 export interface PipelineConfig {
-  loader?: Loader;
-  chunker?: Chunker;
-  embedder?: Embedder;
-  vectorStore?: VectorStore;
-  retriever?: Retriever;
-  reranker?: Reranker;
-  contextBuilder?: ContextBuilder;
-  generator?: Generator;
+  loader?: Loader | undefined;
+  chunker?: Chunker | undefined;
+  embedder?: Embedder | undefined;
+  vectorStore?: VectorStore | undefined;
+  retriever?: Retriever | undefined;
+  reranker?: Reranker | undefined;
+  contextBuilder?: ContextBuilder | undefined;
+  generator?: Generator | undefined;
 }
 
 /** Default chunk options. */

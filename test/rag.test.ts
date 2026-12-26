@@ -11,7 +11,7 @@ import {
   MemoryVectorStore, CosineRetriever, MmrRetriever,
   DefaultContextBuilder, RAGPipeline,
   RelevanceEvaluator, FaithfulnessEvaluator, HallucinationEvaluator, ContextPrecisionEvaluator, RagEvaluatorCell,
-  type Document, type Chunk, type Embedder, type RetrievalResult,
+  type Document, type Embedder, type RetrievalResult,
 } from '../src/index.ts';
 
 class FakeEmbedder implements Embedder {
